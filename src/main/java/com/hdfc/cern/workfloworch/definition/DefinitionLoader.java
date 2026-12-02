@@ -5,7 +5,7 @@ import static com.hdfc.cern.workfloworch.logging.LogEvents.line;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import com.hdfc.cern.workfloworch.activity.OrchActivities;
+import com.hdfc.cern.workfloworch.temporal.activity.OrchActivities;
 import com.hdfc.cern.workfloworch.logging.LogEvents;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
@@ -53,10 +53,6 @@ public class DefinitionLoader {
 	/** From the Spring profile (orch.timing.day-length): when set, one campaign "day" lasts this long (dev); empty = real days (prod). */
 	@Value("${orch.timing.day-length:}")
 	private String dayLengthOverride = "";
-
-	/** Columns a {@code contactGuard} may read (comma separated); the same setting limits what the database read will accept. */
-	@Value("${orch.guard.allowed-columns:" + ContactGuard.DEFAULT_COLUMNS + "}")
-	private String guardColumns = ContactGuard.DEFAULT_COLUMNS;
 
 	public DefinitionLoader(@Value("${orch.definitions-path:./workflow-definitions}") String definitionsPath) {
 		this.folder = Path.of(definitionsPath);
@@ -162,7 +158,7 @@ public class DefinitionLoader {
 		if (def.getCampaign() != null && dayLengthOverride != null && !dayLengthOverride.isBlank()) {
 			def.getCampaign().setDayLength(dayLengthOverride.trim());
 		}
-		List<String> errors = DefinitionValidator.validate(def, OrchActivities.NAMES, ContactGuard.parseColumns(guardColumns));
+		List<String> errors = DefinitionValidator.validate(def, OrchActivities.NAMES);
 		if (!errors.isEmpty()) {
 			throw broken(file, errors);
 		}
