@@ -105,6 +105,18 @@ class WorkflowStarterServiceTest {
 	}
 
 	@Test
+	void aCustomerWithoutAUsablePhoneIs422() {
+		FakeCustomerService customers = fakeCustomers();
+		customers.rows.put("C1003", new Customer("C1003", "Test Three", null, null, "VOICE"));
+		DefinitionLoader loader = new DefinitionLoader("workflow-definitions");
+		loader.load();
+		starter = new WorkflowStarterService(env.getWorkflowClient(), loader, customers);
+
+		assertRejected("C1003", "OUTREACH_DEFAULT", Reason.NO_USABLE_PHONE, 422);
+		assertThat(starter.startAll("OUTREACH_DEFAULT").failed()).isEqualTo(1);
+	}
+
+	@Test
 	void startAllStartsEveryCustomer() {
 		StartAllResult result = starter.startAll("OUTREACH_DEFAULT");
 

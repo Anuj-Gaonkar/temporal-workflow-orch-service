@@ -69,25 +69,25 @@ You should see `cern-v2-postgres`, `cern-v2-orch-temporal`, `cern-v2-orch-tempor
 
 ## 4. Load the customers
 
-The service only reads the `orch.customers` table. It never creates or changes it, so you load it once by hand:
+The service only reads the `cern.daily_non_amb_customers` table. It never creates or changes it, so you load it once by hand:
 
 ```bash
 scripts/load-data.sh
 ```
 
-This creates the `orch` schema and six customers:
+This creates the table in the `cern` schema and six customers, dated today (the service reads only the latest business date):
 
 | Customer | Channel |
 |---|---|
-| `C1001`, `C1003`, `C1005` | VOICE |
-| `C1002`, `C1004`, `C1006` | WHATSAPP |
+| `1001`, `1003`, `1005` | VOICE |
+| `1002`, `1004`, `1006` | WHATSAPP |
 
 All six use a placeholder phone number (`910000000001`). You only need to change it if you also run `whatsapp-flows-service` and want a real WhatsApp message (edit `db/02_default_customers.sql` before loading). Do not commit a real phone number.
 
 Check the load:
 
 ```bash
-docker exec -it cern-v2-postgres psql -U cern -d cern_v2 -c 'select customer_id, initial_channel from orch.customers order by 1;'
+docker exec -it cern-v2-postgres psql -U cern -d cern_v2 -c 'select cod_cust, communication_channel, business_dt from cern.daily_non_amb_customers order by 1;'
 ```
 
 ## 5. Run the service
@@ -112,7 +112,7 @@ The default profile is `dev`: one campaign "day" lasts **3 minutes**. So "Day 1"
 
 ## 6. Run your first workflow
 
-We use `C1001`, a VOICE customer. VOICE contacts are only written to the log, so you do not need WhatsApp or any other service for this walk-through.
+We use `1001`, a VOICE customer. VOICE contacts are only written to the log, so you do not need WhatsApp or any other service for this walk-through.
 
 Open two terminals next to each other.
 
@@ -129,31 +129,31 @@ tail -f logs/conversation.log
    ```bash
    curl -s -X POST localhost:8196/workflows/start \
      -H 'Content-Type: application/json' \
-     -d '{"customerId":"C1001","definition":"OUTREACH_DEFAULT"}'
+     -d '{"customerId":"1001","definition":"OUTREACH_DEFAULT"}'
    ```
 
-   You get HTTP 202 and a JSON body with `workflowId` (`OUTREACH_DEFAULT-C1001`) and a `runId`.
+   You get HTTP 202 and a JSON body with `workflowId` (`OUTREACH_DEFAULT-1001`) and a `runId`.
 
 2. Check its status:
 
    ```bash
-   curl -s localhost:8196/workflows/OUTREACH_DEFAULT-C1001
+   curl -s localhost:8196/workflows/OUTREACH_DEFAULT-1001
    ```
 
    Status `RUNNING` is expected. The workflow is asleep, waiting for Day 1.
 
-3. About 3 minutes later (Day 1) terminal A shows the first contact, for example `Calling VOICE to C1001 ... [first-contact]`.
+3. About 3 minutes later (Day 1) terminal A shows the first contact, for example `Calling VOICE to 1001 ... [first-contact]`.
 
 4. Answer as the customer. Send feedback only after that line appears, because feedback sent while no contact is waiting for it is dropped:
 
    ```bash
-   curl -s -X POST localhost:8196/workflows/OUTREACH_DEFAULT-C1001/feedback \
+   curl -s -X POST localhost:8196/workflows/OUTREACH_DEFAULT-1001/feedback \
      -H 'Content-Type: application/json' -d '{"type":"POSITIVE"}'
    ```
 
 5. Terminal A shows the reply and a thank-you SMS, then the campaign summary. Check the status again: it is now `COMPLETED`.
 
-You can see the same run in Temporal: open http://localhost:8190, namespace `default`, and click the workflow `OUTREACH_DEFAULT-C1001` to see its event history.
+You can see the same run in Temporal: open http://localhost:8190, namespace `default`, and click the workflow `OUTREACH_DEFAULT-1001` to see its event history.
 
 ### Try the other answers
 
@@ -205,7 +205,7 @@ No Docker is needed. The workflow tests run the real YAML in Temporal's time-ski
 
 ## 9. Optional: real WhatsApp messages
 
-A `WHATSAPP` contact calls a separate service, `whatsapp-flows-service` (port 8182, its own repository). Without it the call fails, the failure is logged as `ACT_WHATSAPP_FAILED`, and the campaign carries on, so everything above still works. To get real messages, start that service with the same profile (both default to `dev`), put your own test number in `db/02_default_customers.sql` before step 4, and start a WHATSAPP customer such as `C1002`. The customer's answer in the WhatsApp Flow comes back as feedback automatically. See that service's README for its `WA_*` settings.
+A `WHATSAPP` contact calls a separate service, `whatsapp-flows-service` (port 8182, its own repository). Without it the call fails, the failure is logged as `ACT_WHATSAPP_FAILED`, and the campaign carries on, so everything above still works. To get real messages, start that service with the same profile (both default to `dev`), put your own test number in `db/02_default_customers.sql` before step 4, and start a WHATSAPP customer such as `1002`. The customer's answer in the WhatsApp Flow comes back as feedback automatically. See that service's README for its `WA_*` settings.
 
 ## 10. Troubleshooting
 

@@ -6,15 +6,15 @@ import lombok.Data;
 
 /**
  * Optional {@code contactGuard} block: before each contact (except the listed ones) the workflow reads a boolean
- * column of the customer's row. If it is true the contact is not sent and the workflow goes to {@code onMet} instead.
+ * flag of the customer. If it is true the contact is not sent and the workflow goes to {@code onMet} instead.
  */
 @Data
 public class ContactGuard {
 
-	/** The flag columns of {@code orch.customers} the YAML may name. Each one has a matching field on {@code CustomerEntity} (see {@code CustomerServiceImpl}). */
+	/** The flags the YAML may name. Each one is worked out from the customer's account rows (see {@code CustomerServiceImpl}). */
 	public static final Set<String> SUPPORTED_COLUMNS = Set.of("balance_maintained");
 
-	/** Boolean column of {@code orch.customers}; must be one of {@link #SUPPORTED_COLUMNS}. */
+	/** Name of the flag; must be one of {@link #SUPPORTED_COLUMNS}. */
 	private String column;
 	/** Contact step to go to when the column is true. It is never guarded itself, so there is no loop. */
 	private String onMet;

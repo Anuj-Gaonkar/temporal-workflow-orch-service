@@ -52,7 +52,7 @@ Figure 1 shows the components and the order of a typical request:
 |---|---|
 | **REST API** and **Worker** (inside the Spring Boot app) | Application code (this service). The API is a *Temporal client*: it starts, signals and terminates workflows. The Worker runs the workflow and activity code. Both live in one process here, but they could be separate apps. |
 | **Temporal server** | Not application code. It stores the state of every workflow and hands out work. It never runs application code. |
-| **Temporal's own Postgres** | The server's database. Separate from the app's Postgres (`orch.customers`), on purpose. |
+| **Temporal's own Postgres** | The server's database. Separate from the app's Postgres (`cern.daily_non_amb_customers`), on purpose. |
 | **Shared Postgres, whatsapp-flows-service, WhatsApp** | The outside world. Only *activities* talk to it. |
 
 Numbered arrows in Figure 1: (1) the operator calls the API; (2) the API reads the customer; (3) the API asks Temporal to start, signal or terminate a workflow; (4) the Worker long-polls Temporal for tasks and returns the results; (5) and (6) the Worker's activities read the `balance_maintained` flag and send the message; (7) to (10) the message reaches the customer and the answer comes back; (11) the answer becomes a signal to the workflow.
@@ -62,7 +62,7 @@ Numbered arrows in Figure 1: (1) the operator calls the API; (2) the API reads t
 | Concept | Meaning |
 |---|---|
 | **Namespace** | A logical partition of the server (`default` here). Workflow IDs are unique within one. |
-| **Workflow** | A function that describes the process. It has a **workflow ID** (here `<definition>-<customerId>`, for example `OUTREACH_20_DAY-C1002`) and a **run ID** per execution. |
+| **Workflow** | A function that describes the process. It has a **workflow ID** (here `<definition>-<customerId>`, for example `OUTREACH_20_DAY-1002`) and a **run ID** per execution. |
 | **Activity** | A function that does one side effect (call an API, read a database). May fail, is retried, can take time. |
 | **Worker** | A process that hosts workflow and activity code and polls a task queue. Capacity scales by running more of them. |
 | **Task Queue** | A named queue (`CERN_WORKFLOW_ORCH`) that connects the server to workers. |
@@ -147,7 +147,7 @@ A single history is capped at about 50,000 events or 50 MB. Workflows that could
 The numbers below refer to the numbered steps in Figure 2.
 
 1. The API finds the definition in memory, reads the customer row (steps 3 and 4) and checks that the customer's channel is declared in the YAML. All of this is plain application code, before Temporal is involved.
-2. Step 6, `StartWorkflowExecution`, with the workflow ID `OUTREACH_20_DAY-C1002` and the definition plus customer as input. The workflow ID also guards against duplicates: starting the same ID twice while it runs is refused.
+2. Step 6, `StartWorkflowExecution`, with the workflow ID `OUTREACH_20_DAY-1002` and the definition plus customer as input. The workflow ID also guards against duplicates: starting the same ID twice while it runs is refused.
 3. Steps 9 to 11: History records `WorkflowExecutionStarted`, Matching queues a workflow task, the Worker's long poll receives it with the history.
 4. Step 12: the worker runs `run()`, reaches `wait-day-1`, and answers with a `StartTimer` command (until Day 1, 10:00 IST). The worker is now idle; nothing runs in the app until the timer fires.
 5. Steps 13 and 14: the timer fires, a new workflow task replays the history and continues at `contact-day1`. It is the first contact, so no `contactGuard` check.
@@ -202,6 +202,6 @@ The same workflow seen as a flowchart of the YAML steps: each rectangle is a ste
 
 ## 12. Inspecting a workflow
 
-In the local development stack the Temporal UI is at http://localhost:8190. Select the namespace `default` and search for the workflow ID (for example `OUTREACH_20_DAY-C1002`). The event history lists, in order: `WorkflowExecutionStarted`, `TimerStarted` / `TimerFired`, `ActivityTaskScheduled` / `ActivityTaskCompleted`, `WorkflowExecutionSignaled`, and finally `WorkflowExecutionCompleted` (or `Terminated`). Reading this list is the quickest way to answer "what happened to this customer, and what is it waiting for now".
+In the local development stack the Temporal UI is at http://localhost:8190. Select the namespace `default` and search for the workflow ID (for example `OUTREACH_20_DAY-1002`). The event history lists, in order: `WorkflowExecutionStarted`, `TimerStarted` / `TimerFired`, `ActivityTaskScheduled` / `ActivityTaskCompleted`, `WorkflowExecutionSignaled`, and finally `WorkflowExecutionCompleted` (or `Terminated`). Reading this list is the quickest way to answer "what happened to this customer, and what is it waiting for now".
 
 Reference: Temporal documentation, https://docs.temporal.io

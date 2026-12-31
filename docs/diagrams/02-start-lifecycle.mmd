@@ -2,7 +2,7 @@ sequenceDiagram
   autonumber
   actor Op as Operator
   participant API as Orchestrator API
-  participant DB as Postgres orch.customers
+  participant DB as Postgres cern.daily_non_amb_customers
   participant TS as Temporal server
   participant TQ as Task Queue CERN_WORKFLOW_ORCH
   participant W as Worker in the same app
@@ -16,7 +16,7 @@ sequenceDiagram
   API->>DB: SELECT the customer row
   DB-->>API: customer snapshot
   API->>API: checkChannel (is the customer's channel declared in the YAML?)
-  API->>TS: StartWorkflowExecution id OUTREACH_20_DAY-C1002, input = definition + customer
+  API->>TS: StartWorkflowExecution id OUTREACH_20_DAY-1002, input = definition + customer
   TS-->>API: runId
   API-->>Op: 200 workflowId + runId
   Note over TS: history gets WorkflowExecutionStarted

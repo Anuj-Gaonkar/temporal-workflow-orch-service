@@ -56,10 +56,10 @@ channelRules:
     INCONCLUSIVE: SAME
     REMIND_LATER: REQUESTED
 
-# Optional. Before every contact except the ones listed under "except", the workflow reads this boolean column of the
-# customer's row (orch.customers) fresh from the database. If it is true, the contact is NOT sent and the workflow goes
+# Optional. Before every contact except the ones listed under "except", the workflow checks this flag of the
+# customer, fresh from the database (cern.daily_non_amb_customers). If it is true, the contact is NOT sent and the workflow goes
 # to onMet instead (a thank-you, then the end). The first contact is never checked, so every customer is contacted once.
-# The column must be one the service supports (today: balance_maintained). The onMet step is never checked itself.
+# The flag must be one the service supports (today: balance_maintained). The onMet step is never checked itself.
 # The check runs just before a contact, so a customer who meets the condition while the workflow waits is thanked at the
 # next contact instead of getting a reminder.
 contactGuard:

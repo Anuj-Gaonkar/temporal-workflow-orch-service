@@ -234,7 +234,7 @@
           "mode": "raw",
           "raw": "{\n  \"customerId\": \"{{unknownCustomerId}}\",\n  \"definition\": \"{{definition}}\"\n}"
         },
-        "description": "Customer id that is not in orch.customers. Expects 404 CUSTOMER_NOT_FOUND."
+        "description": "Customer id that is not in cern.daily_non_amb_customers. Expects 404 CUSTOMER_NOT_FOUND."
       },
       "event": [
         {
@@ -350,7 +350,7 @@
             "start-all"
           ]
         },
-        "description": "Starts the definition for every customer in orch.customers. Customers whose workflow is still running are reported as ALREADY_RUNNING, not as an error. Run it when no other workflow is running to see every customer STARTED."
+        "description": "Starts the definition for every target customer in cern.daily_non_amb_customers. Customers whose workflow is still running are reported as ALREADY_RUNNING, not as an error. Run it when no other workflow is running to see every customer STARTED."
       },
       "event": [
         {
@@ -754,13 +754,13 @@
           }
         ],
         "url": {
-          "raw": "{{baseUrl}}/workflows/{{definition}}-C0000/feedback",
+          "raw": "{{baseUrl}}/workflows/{{definition}}-9999999/feedback",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
             "workflows",
-            "{{definition}}-C0000",
+            "{{definition}}-9999999",
             "feedback"
           ]
         },
@@ -826,23 +826,23 @@
     },
     {
       "key": "voiceCustomerId",
-      "value": "C1001"
+      "value": "1001"
     },
     {
       "key": "whatsappCustomerId",
-      "value": "C1002"
+      "value": "1002"
     },
     {
       "key": "unknownCustomerId",
-      "value": "C0000"
+      "value": "9999999"
     },
     {
       "key": "voiceWorkflowId",
-      "value": "OUTREACH_DEFAULT-C1001"
+      "value": "OUTREACH_DEFAULT-1001"
     },
     {
       "key": "whatsappWorkflowId",
-      "value": "OUTREACH_DEFAULT-C1002"
+      "value": "OUTREACH_DEFAULT-1002"
     }
   ]
 }

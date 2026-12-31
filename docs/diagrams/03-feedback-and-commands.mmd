@@ -6,13 +6,13 @@ sequenceDiagram
   participant TS as Temporal server
   participant TQ as Task Queue CERN_WORKFLOW_ORCH
   participant W as Worker (YamlWorkflowImpl)
-  participant DB as Postgres orch.customers
+  participant DB as Postgres cern.daily_non_amb_customers
 
   Note over C,W: The workflow is inside await-day1: a 3 day timer is running (until the next scheduled contact, Day 4)
 
   C->>WA: taps the answer in the Flow
   WA->>WA: webhook, map the answer to a feedback type
-  WA->>API: POST /workflows/OUTREACH_20_DAY-C1002/feedback
+  WA->>API: POST /workflows/OUTREACH_20_DAY-1002/feedback
   API->>TS: SignalWorkflow feedback(type, remindAfter, channel)
   Note over TS: history gets WorkflowExecutionSignaled
   TS->>TQ: schedule Workflow Task
@@ -31,7 +31,7 @@ sequenceDiagram
     W->>TS: ScheduleActivityTask checkCustomerFlag (contactGuard)
     TS->>TQ: Activity Task
     TQ-->>W: Activity Task checkCustomerFlag
-    W->>DB: SELECT balance_maintained for the customer
+    W->>DB: SELECT the customer's rows of the latest batch
     DB-->>W: true or false
     alt balance_maintained is true
       W->>TS: ScheduleActivityTask sendMessage thank-you-balance
