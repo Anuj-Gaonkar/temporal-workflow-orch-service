@@ -5,8 +5,8 @@ name: cern-v2-orch
 #   Temporal gRPC  -> localhost:7235
 #   Temporal UI    -> http://localhost:8190
 #   Temporal's own Postgres (inspection only, localhost only) -> 127.0.0.1:5439
-# The app's own data (orch.customers) is NOT here: it lives in the shared Postgres of ../docker-compose.yml
-# (host port 5437, database cern_v2, schema orch). Load it by hand with scripts/load-data.sh (see README).
+# The app's own data (cern.daily_non_amb_customers) is NOT here: it lives in the shared Postgres of ../docker-compose.yml
+# (host port 5437, database cern_v2, schema cern). Load it by hand with scripts/load-data.sh (see README).
 services:
 
   # --- Temporal server + its own, fully separate Postgres (never shared with app data) ---
@@ -43,7 +43,7 @@ services:
       - "7235:7233" # gRPC frontend - what the app's client/worker connects to
 
   temporal-ui:
-    image: temporalio/ui:2.31.2
+    image: temporalio/ui:2.61.0
     container_name: cern-v2-orch-temporal-ui
     depends_on:
       - temporal

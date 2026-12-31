@@ -61,7 +61,7 @@ public class WorkflowStarterService {
 			Customer customer = customers.findById(customerId).orElseThrow(() ->
 					new StartRejectedException(Reason.CUSTOMER_NOT_FOUND, "No customer with id '" + customerId + "'"));
 			long lookupMs = elapsedMs(lookupStart);
-			checkChannel(definition, customer);
+			checkContactable(definition, customer);
 
 			workflowId = definition.getName() + "-" + customerId;
 			MDC.put("workflowId", workflowId);
@@ -84,7 +84,7 @@ public class WorkflowStarterService {
 	}
 
 	/**
-	 * Starts the definition for every customer in the table, one after another. A customer that is
+	 * Starts the definition for every customer of the latest batch, one after another. A customer that is
 	 * already running or that fails to start is reported and skipped; it never stops the others.
 	 */
 	public StartAllResult startAll(String definitionName) {
@@ -111,7 +111,7 @@ public class WorkflowStarterService {
 				MDC.put("customerId", customer.customerId());
 				MDC.put("workflowId", workflowId);
 				try {
-					checkChannel(definition, customer);
+					checkContactable(definition, customer);
 					WorkflowExecution execution = startWorkflow(workflowId, definition, customer);
 					long startMs = elapsedMs(oneStart);
 					log.info(line(LogEvents.API_START_DONE, "workflowId", workflowId, "runId", execution.getRunId(),
@@ -154,8 +154,15 @@ public class WorkflowStarterService {
 		}
 	}
 
-	/** The customer's database channel must be one the definition declares, so a mismatch fails here and not on Day 1. */
-	private static void checkChannel(WorkflowDefinition definition, Customer customer) {
+	/**
+	 * The customer needs a usable mobile number, and the database channel must be one the definition declares, so that
+	 * either problem fails here and not on Day 1.
+	 */
+	private static void checkContactable(WorkflowDefinition definition, Customer customer) {
+		if (customer.waId() == null) {
+			throw new StartRejectedException(Reason.NO_USABLE_PHONE,
+					"Customer '" + customer.customerId() + "' has no usable mobile number");
+		}
 		String channel = customer.initialChannel();
 		if (channel != null && !definition.knownChannels().contains(channel)) {
 			throw new StartRejectedException(Reason.CHANNEL_NOT_SUPPORTED, "Customer '" + customer.customerId() + "' has channel '"

@@ -5,7 +5,7 @@ comes from the database, never from the YAML. Definitions are read at startup (s
 
 ## How customer data reaches the workflow
 
-`customers table (orch.customers)` -> `CustomerRepository.findById` at start time -> `WorkflowInput.customer` (snapshot) -> the workflow.
+`cern.daily_non_amb_customers` -> `CustomerService.findById` at start time -> `WorkflowInput.customer` (snapshot) -> the workflow.
 The parsed definition is also passed as workflow input, so a running workflow keeps the definition it started with. The workflow never reads the database.
 Customer feedback does not come from the database or the YAML: it arrives through `POST /workflows/{workflowId}/feedback` (since phase 2).
 
@@ -65,17 +65,17 @@ Stops reminders for a customer who no longer needs them, for example one who kee
 
 ```yaml
 contactGuard:
-  column: balance_maintained        # boolean column of orch.customers
+  column: balance_maintained        # a flag the service supports
   onMet: thank-you-balance          # contact step to go to when the column is true
   except: [contact-day1, thank-you] # contact steps that are never checked
 ```
 
-Just before each `contact` step the workflow reads `column` for that customer from the database (a fresh read, not the snapshot taken at start). If it is `true`, the contact is not sent and the workflow goes to `onMet`, normally a thank-you contact that leads to `end`. If it is `false` the contact goes out as usual.
+Just before each `contact` step the workflow works out the flag named by `column` for that customer from the database (a fresh read, not the snapshot taken at start). If it is `true`, the contact is not sent and the workflow goes to `onMet`, normally a thank-you contact that leads to `end`. If it is `false` the contact goes out as usual.
 
 - Every contact is checked except the ones in `except` and the `onMet` step itself (so there is no loop). The first contact is normally listed in `except`, so every customer is contacted once. Reminders, Day 20 final notices and so on are checked.
 - The check runs only just before a contact. A customer who meets the condition while the workflow waits is thanked at the next contact instead of getting a reminder; the workflow does not wake up early.
-- `column` must be a flag the service supports. Today that is only `balance_maintained`; any other name is rejected when the file is loaded. Each supported column is a field on `CustomerEntity`, so adding one is a code change (the entity field and an entry in `CustomerServiceImpl`), not a setting.
-- The flag is set by another system. This service only reads it (`balance_maintained BOOLEAN NOT NULL DEFAULT false`, see `db/01_schema.sql`; for an existing table run the `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` at the end of that file).
+- `column` must be a flag the service supports. Today that is only `balance_maintained`; any other name is rejected when the file is loaded. Each supported flag is worked out in `CustomerServiceImpl`, so adding one is a code change, not a setting.
+- `balance_maintained` is true when every target account of the customer in the latest business date of `cern.daily_non_amb_customers` has `mtd_avg_balance >= required_min_bal`. A customer who is no longer in the latest batch counts as maintained. While the table is empty the check is retried.
 - If the database cannot be read, the check is retried with growing pauses (at most a minute apart) until it works. The contact is never sent unchecked, and the run does not fail.
 - Logged as `event=WF_GUARD_CHECKED` (`stepId`, `column`, `met`) and, when it fires, `event=WF_CONTACT_SKIPPED` (`reason=GUARD_MET:<column>`, `goTo`).
 
@@ -115,7 +115,7 @@ Nothing else is accepted: no expressions, no operators.
 
 | Path | Value |
 |---|---|
-| `customer.customerId`, `customer.name`, `customer.phone`, `customer.initialChannel` | From the customers table (`initialChannel` is VOICE or WHATSAPP). |
+| `customer.customerId`, `customer.name`, `customer.phone`, `customer.initialChannel` | From the customer table (`initialChannel` is `communication_channel`). |
 | `feedback.type` | POSITIVE, REMIND_LATER, NO_RESPONSE or INCONCLUSIVE: the last feedback taken. |
 | `feedback.remindAfter`, `feedback.channel` | What the customer said in that feedback; empty if not given. |
 | `reminder.after`, `reminder.channel` | The reminder time and channel the customer asked for in a REMIND_LATER. Remembered for the rest of the run, so an unanswered reminder can be repeated with the same time and channel. A later REMIND_LATER that omits a value keeps the earlier one. Empty until the customer asked. |

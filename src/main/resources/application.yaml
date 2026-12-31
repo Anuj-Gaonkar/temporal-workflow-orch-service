@@ -13,14 +13,14 @@ spring:
       packages:
         - com.hdfc.cern.workfloworch
 
-  # Shared Postgres (../docker-compose.yml, host port 5437), database cern_v2, own schema orch. The service only READS orch.customers;
-  # the schema and default customers are created by hand from db/*.sql.
+  # Shared Postgres (../docker-compose.yml, host port 5437), database cern_v2, schema cern. The service only READS cern.daily_non_amb_customers;
+  # for local use the table and default customers are created by hand from db/*.sql.
   datasource:
     url: jdbc:postgresql://localhost:5437/cern_v2
     username: ${APP_DB_USER:cern}
     password: ${APP_DB_PASSWORD:cern}
 
-  # JPA only reads orch.customers (CustomerEntity is @Immutable). Hibernate must never touch the hand-managed schema,
+  # JPA only reads cern.daily_non_amb_customers (DailyNonAmbCustomer is @Immutable). Hibernate must never touch the hand-managed schema,
   # and no session is kept open for the web request (every read happens inside CustomerService).
   jpa:
     open-in-view: false

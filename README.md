@@ -14,7 +14,9 @@ A small proof of concept that starts a **Temporal workflow per customer, defined
 
 **Channels (optional, in the YAML).** A `channels:` block lists the channel codes the definition accepts (default `VOICE`, `WHATSAPP`, `SMS`, `EMAIL`); a customer whose DB channel is not listed is refused at start with `422 CHANNEL_NOT_SUPPORTED`. A `"*"` block in `channelDefaults` covers every listed channel without a block of its own.
 
-**Contact guard (optional, in the YAML).** `contactGuard` reads a boolean column of `orch.customers` (for example `balance_maintained`, set by another system) just before each contact except the listed ones; when it is true the contact is replaced by a thank-you step and the campaign ends. See [`docs/yaml-guide.md`](docs/yaml-guide.md). Existing databases need `ALTER TABLE orch.customers ADD COLUMN IF NOT EXISTS balance_maintained BOOLEAN NOT NULL DEFAULT false;` (the end of `db/01_schema.sql`).
+**Customers.** They are read from `cern.daily_non_amb_customers` (one row per account per business date): only the latest date and only rows with `flg_target_customer`. One customer (`cod_cust`, which is the `customerId`) gets one workflow, however many accounts they have. The name and channel (`communication_channel`) come from the lowest account number; the mobile number gets `91` added when it has 10 digits, and a customer without a usable one is refused with `422 NO_USABLE_PHONE`. The service never writes to the table, including the `flg_*_sent` and `flg_communication_triggered` columns.
+
+**Contact guard (optional, in the YAML).** `contactGuard` checks a flag of the customer just before each contact except the listed ones; when it is true the contact is replaced by a thank-you step and the campaign ends. `balance_maintained` is true when every target account in the latest batch has `mtd_avg_balance >= required_min_bal`, or when the customer is no longer in that batch. See [`docs/yaml-guide.md`](docs/yaml-guide.md).
 
 **Channel rules (optional, in the YAML).** A contact with `channel: AUTO` takes its channel from `channelDefaults` (per DB channel, per contact step) and `channelRules` (what each feedback type does to the next channel: `DEFAULT`, `SAME`, `FLIP`, `REQUESTED`). See [`docs/yaml-guide.md`](docs/yaml-guide.md) and `workflow-definitions/outreach-20-day.yaml`.
 
@@ -41,7 +43,7 @@ Java 21, Docker with Compose v2, `psql` is not needed on the host (the commands 
 # then Temporal + UI + Temporal's own Postgres (this repo):
 docker compose up -d
 
-# 2. Database: load the scripts by hand. The app never runs them. (Runs db/01_schema.sql, then db/02_default_customers.sql: C1001..C1006)
+# 2. Database: load the scripts by hand. The app never runs them. (Runs db/01_schema.sql, then db/02_default_customers.sql: 1001..1006)
 scripts/load-data.sh
 
 # 3. App (needs whatsapp-flows-service running on :8182 for WHATSAPP contacts; without it the failure is logged and the campaign carries on)
@@ -50,13 +52,13 @@ scripts/load-data.sh
 # 4. Start a workflow
 curl -s localhost:8196/workflow-definitions
 curl -s -X POST localhost:8196/workflows/start -H 'Content-Type: application/json' \
-     -d '{"customerId":"C1001","definition":"OUTREACH_DEFAULT"}'
-curl -s localhost:8196/workflows/OUTREACH_DEFAULT-C1001
+     -d '{"customerId":"1001","definition":"OUTREACH_DEFAULT"}'
+curl -s localhost:8196/workflows/OUTREACH_DEFAULT-1001
 
 # After the Day 1 contact (see the demo section below for a quick demo), send the customer's feedback:
-curl -s -X POST localhost:8196/workflows/OUTREACH_DEFAULT-C1001/feedback -H 'Content-Type: application/json' \
+curl -s -X POST localhost:8196/workflows/OUTREACH_DEFAULT-1001/feedback -H 'Content-Type: application/json' \
      -d '{"type":"REMIND_LATER","remindAfter":"2d","channel":"WHATSAPP"}'
-curl -s -X POST localhost:8196/workflows/OUTREACH_DEFAULT-C1001/feedback -H 'Content-Type: application/json' -d '{"type":"POSITIVE"}'
+curl -s -X POST localhost:8196/workflows/OUTREACH_DEFAULT-1001/feedback -H 'Content-Type: application/json' -d '{"type":"POSITIVE"}'
 ```
 
 Watch it in the Temporal UI: http://localhost:8190 (namespace `default`, task queue `CERN_WORKFLOW_ORCH`).
@@ -65,7 +67,7 @@ The readable conversation (what we sent, what the customer replied, how the camp
 `tail -f logs/conversation.log`.
 To see only that conversation in the console and the main log (warnings and errors still show), set `orch.logging.communication-only: true` in `application.yaml` (or `ORCH_LOG_COMMUNICATION_ONLY=true`) and restart. Keep it `false` for load tests, which read the `event=` lines.
 
-Default customers: `C1001`, `C1003`, `C1005` are VOICE; `C1002`, `C1004`, `C1006` are WHATSAPP. All six carry the placeholder WhatsApp number `910000000001`; edit `db/02_default_customers.sql` to use your own test number.
+Default customers: `1001`, `1003`, `1005` are VOICE; `1002`, `1004`, `1006` are WHATSAPP. All six carry the placeholder WhatsApp number `910000000001`; edit `db/02_default_customers.sql` to use your own test number.
 
 Stop: `Ctrl+C` the app, then `docker compose down` (add `-v` only if you want to wipe both databases, which also removes the customers).
 
@@ -88,23 +90,23 @@ New connection, type PostgreSQL:
 | | App database (customers) | Temporal database (workflow state, history, timers) | Temporal visibility (what the UI lists) |
 |---|---|---|---|
 | Host / port | `localhost` / `5437` | `localhost` / `5439` | `localhost` / `5439` |
-| Database | `cern_v2` (schema `orch`) | `temporal` | `temporal_visibility` |
+| Database | `cern_v2` (schema `cern`) | `temporal` | `temporal_visibility` |
 | User / password | `cern` / `cern` (or your `.env`) | `temporal` / `temporal` | `temporal` / `temporal` |
 
 Port 5439 is bound to `127.0.0.1` only. Tick "Read-only connection" in DBeaver (Edit Connection, General, Security) so the Temporal data cannot be changed by accident.
-Tables are in schema `public`. The app's data (`orch.customers`) is in the shared Postgres on port 5437, not in this repo's compose. If you rerun `docker compose up -d` after pulling this change, only `temporal-postgres` is recreated; its data volume is kept.
+Tables are in schema `public`. The app's data (`cern.daily_non_amb_customers`) is in the shared Postgres on port 5437, not in this repo's compose. If you rerun `docker compose up -d` after pulling this change, only `temporal-postgres` is recreated; its data volume is kept.
 
 ## API
 
 | Method and path | Purpose |
 |---|---|
 | `GET /workflow-definitions` | Loaded definitions (name, description, step ids) |
-| `POST /workflows/start` | Body `{"customerId","definition"}`. 202, or 400 / 404 `DEFINITION_NOT_FOUND` / 404 `CUSTOMER_NOT_FOUND` / 409 |
-| `POST /workflows/start-all` | Body `{"definition"}`. Starts it for **every** customer in the table, one after another; returns 202 with counts and one result per customer (`STARTED`, `ALREADY_RUNNING`, `FAILED`). 400 / 404 `DEFINITION_NOT_FOUND` |
+| `POST /workflows/start` | Body `{"customerId","definition"}`. 202, or 400 / 404 `DEFINITION_NOT_FOUND` / 404 `CUSTOMER_NOT_FOUND` / 409 / 422 `CHANNEL_NOT_SUPPORTED` or `NO_USABLE_PHONE` |
+| `POST /workflows/start-all` | Body `{"definition"}`. Starts it for **every** target customer of the latest business date, one after another; returns 202 with counts and one result per customer (`STARTED`, `ALREADY_RUNNING`, `FAILED`). 400 / 404 `DEFINITION_NOT_FOUND` |
 | `POST /workflows/{workflowId}/feedback` | Customer feedback for a running workflow (signal). Body `{"type","remindAfter","channel"}`; `type` is `POSITIVE`, `REMIND_LATER`, `NO_RESPONSE` or `INCONCLUSIVE`; `remindAfter` (`2d`, `3h`) and `channel` (`WHATSAPP`, `VOICE`, `SMS`) are optional and only for `REMIND_LATER`. 202, 400 `BAD_REQUEST`, 404 `WORKFLOW_NOT_FOUND`. Send it **after** the contact it answers: feedback that arrives when no contact is waiting is dropped (logged). |
 | `POST /workflow-definitions/reload` | Rescan the YAML folder now. Returns `{changed, removed, errors}`; a broken file keeps its previous version live. Running workflows keep their definition. |
 | `GET /workflows/{workflowId}` | Status via Temporal (RUNNING, COMPLETED, ...) |
-| `GET /customers/{customerId}` | Read-only view of the customer row |
+| `GET /customers/{customerId}` | Read-only view of the customer as the workflow sees it |
 
 Start everyone:
 
@@ -112,7 +114,7 @@ Start everyone:
 curl -s -X POST localhost:8196/workflows/start-all -H 'Content-Type: application/json' -d '{"definition":"OUTREACH_DEFAULT"}'
 ```
 
-Workflow id is `<definition>-<customerId>`, e.g. `OUTREACH_DEFAULT-C1001`. Starting a customer whose workflow is running returns 409.
+Workflow id is `<definition>-<customerId>`, e.g. `OUTREACH_DEFAULT-1001`. Starting a customer whose workflow is running returns 409.
 
 ## Fast demo
 
@@ -137,13 +139,13 @@ The feedback requests at the end target the VOICE customer's workflow: run them 
 
 ## Load-test data
 
-`load-test/load_customers.py` (Python 3 + Docker only) loads fake customers into `orch.customers` by piping SQL into the shared Postgres container (`cern-v2-postgres`).
+`load-test/load_customers.py` (Python 3 + Docker only) loads fake customers into `cern.daily_non_amb_customers` by piping SQL into the shared Postgres container (`cern-v2-postgres`).
 It is a manual operator tool like `db/*.sql`; the service never writes to the table.
 
 ```bash
-python3 load-test/load_customers.py                  # 1000 customers: 400 VOICE, 600 WHATSAPP, ids L0001..L1000
+python3 load-test/load_customers.py                  # 1000 customers: 400 VOICE, 600 WHATSAPP, ids from 2000000001
 python3 load-test/load_customers.py --dry-run | head # print the SQL only
-python3 load-test/load_customers.py --clean          # delete the L* customers again
+python3 load-test/load_customers.py --clean          # delete the load-test rows again
 ```
 
 Temporal database growth: `python3 load-test/temporal_db_stats.py snapshot before`, run the load, `snapshot after`, then `diff before after` (rows and bytes per table). `watch --interval 5` samples growth over time into a CSV. Read-only; needs Docker only.
@@ -183,4 +185,4 @@ Demo a phase: `git switch phase-1-channel-routing`. The repo is local only; no r
 0. `(cd .. && docker compose up -d)` starts the shared Postgres (both services use it, one schema each).
 1. `cd ../whatsapp-flows-service && scripts/load-data.sh && ./mvnw spring-boot:run` (needs the `WA_*` environment variables, see its README).
 2. Here: `docker compose up -d && scripts/load-data.sh && ./mvnw spring-boot:run`.
-3. `POST /workflows/start {"customerId":"C1002","definition":"OUTREACH_DEFAULT"}`; 3 minutes later (dev) the Flow arrives on WhatsApp.
+3. `POST /workflows/start {"customerId":"1002","definition":"OUTREACH_DEFAULT"}`; 3 minutes later (dev) the Flow arrives on WhatsApp.

@@ -69,7 +69,7 @@ Answered by / date:
 Context: `EMAIL` is a new channel in the system. Like SMS and voice, it is only written to the log today and nothing is sent. Customers also have no email address stored.
 
 - [ ] Is a real email sender planned? Which service?
-- [ ] Where will each customer's email address come from (a new column in `orch.customers`, another system)?
+- [ ] Where will each customer's email address come from (`ref_cust_email` in `cern.daily_non_amb_customers`, or another system)?
 - [ ] Can a customer give feedback by email, and if so how does it reach the feedback API?
 
 Answer:
